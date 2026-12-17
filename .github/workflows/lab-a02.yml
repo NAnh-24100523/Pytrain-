@@ -1,0 +1,54 @@
+name: Lab A2 checks
+
+on:
+  push:
+    branches: ["main", "upgrade/**"]
+    paths:
+      - "labs/a02_minichain/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/lab-a02.yml"
+  pull_request:
+    paths:
+      - "labs/a02_minichain/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/lab-a02.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install
+      - name: Install locked dependencies
+        run: uv sync --frozen
+      - name: Format Lab A2 sources
+        run: uv run ruff format labs/a02_minichain
+      - name: Commit formatting changes
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add labs/a02_minichain
+            git commit -m "Apply Ruff formatting to Lab A2"
+            git push origin HEAD:"${{ github.head_ref }}"
+          fi
+      - name: Verify formatting
+        run: uv run ruff format --check labs/a02_minichain
+      - name: Run Lab A2 tests
+        run: uv run pytest labs/a02_minichain
+      - name: Check lint
+        run: uv run ruff check labs/a02_minichain
