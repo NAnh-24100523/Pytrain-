@@ -6,6 +6,7 @@ Run from the repository root:
 
 Educational in-memory model only; not production blockchain software.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -48,8 +49,11 @@ def canonical(obj: Any) -> bytes:
     """A2.1: deterministic JSON serialization encoded as UTF-8."""
     try:
         text = json.dumps(
-            obj, sort_keys=True, separators=(",", ":"),
-            ensure_ascii=False, allow_nan=False,
+            obj,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
         )
     except (TypeError, ValueError) as exc:
         raise ValueError(f"Không thể tuần tự hóa canonical: {exc}") from exc
@@ -71,8 +75,13 @@ def digest(data: bytes, alg: HashAlg = "sha256") -> str:
 
 
 def compute_hash(
-    index: int, data: tuple[str, ...], prev_hash: str, difficulty: int,
-    timestamp: float, nonce: int, alg: HashAlg = "sha256",
+    index: int,
+    data: tuple[str, ...],
+    prev_hash: str,
+    difficulty: int,
+    timestamp: float,
+    nonce: int,
+    alg: HashAlg = "sha256",
 ) -> str:
     """Hash all consensus-relevant block fields except the hash itself."""
     _check_difficulty(difficulty)
@@ -87,9 +96,13 @@ def compute_hash(
     if not isinstance(data, tuple) or not all(isinstance(x, str) for x in data):
         raise TypeError("data phải là tuple[str, ...]")
     payload = {
-        "index": index, "timestamp": timestamp, "data": list(data),
-        "prev_hash": prev_hash, "difficulty": difficulty,
-        "nonce": nonce, "alg": alg,
+        "index": index,
+        "timestamp": timestamp,
+        "data": list(data),
+        "prev_hash": prev_hash,
+        "difficulty": difficulty,
+        "nonce": nonce,
+        "alg": alg,
     }
     return _digest_bytes(canonical(payload), alg).hex()
 
@@ -109,14 +122,23 @@ class Block:
 
     def compute_hash(self) -> str:
         return compute_hash(
-            self.index, self.data, self.prev_hash, self.difficulty,
-            self.timestamp, self.nonce, self.alg,
+            self.index,
+            self.data,
+            self.prev_hash,
+            self.difficulty,
+            self.timestamp,
+            self.nonce,
+            self.alg,
         )
 
 
 def mine(
-    index: int, data: Iterable[str], prev_hash: str, difficulty: int,
-    timestamp: float | None = None, alg: HashAlg = "sha256",
+    index: int,
+    data: Iterable[str],
+    prev_hash: str,
+    difficulty: int,
+    timestamp: float | None = None,
+    alg: HashAlg = "sha256",
 ) -> Block:
     """A2.2: mine until the digest has N leading hexadecimal zeroes."""
     _check_difficulty(difficulty)
@@ -137,12 +159,24 @@ def mine(
     nonce = 0
     while True:
         block_hash = compute_hash(
-            index, transactions, prev_hash, difficulty, ts, nonce, alg,
+            index,
+            transactions,
+            prev_hash,
+            difficulty,
+            ts,
+            nonce,
+            alg,
         )
         if block_hash.startswith(target):
             return Block(
-                index, ts, transactions, prev_hash, difficulty,
-                nonce, alg, block_hash,
+                index,
+                ts,
+                transactions,
+                prev_hash,
+                difficulty,
+                nonce,
+                alg,
+                block_hash,
             )
         nonce += 1
 
@@ -158,10 +192,16 @@ class Chain:
         _check_alg(self.alg)
         self.blocks = list(self.blocks)
         if not self.blocks:
-            self.blocks.append(mine(
-                0, ("genesis",), GENESIS_PREV, self.difficulty,
-                1700000000.0, self.alg,
-            ))
+            self.blocks.append(
+                mine(
+                    0,
+                    ("genesis",),
+                    GENESIS_PREV,
+                    self.difficulty,
+                    1700000000.0,
+                    self.alg,
+                )
+            )
 
     @property
     def tip(self) -> Block:
@@ -172,8 +212,12 @@ class Chain:
     def add(self, data: Iterable[str], timestamp: float | None = None) -> Block:
         previous = self.tip
         block = mine(
-            previous.index + 1, data, previous.hash, self.difficulty,
-            timestamp, self.alg,
+            previous.index + 1,
+            data,
+            previous.hash,
+            self.difficulty,
+            timestamp,
+            self.alg,
         )
         self.blocks.append(block)
         return block
@@ -185,8 +229,10 @@ class Chain:
     def matches_anchor(self, anchor: Anchor) -> bool:
         """Check against an independently stored trusted anchor."""
         if (
-            not isinstance(anchor, tuple) or len(anchor) != 2
-            or isinstance(anchor[0], bool) or not isinstance(anchor[0], int)
+            not isinstance(anchor, tuple)
+            or len(anchor) != 2
+            or isinstance(anchor[0], bool)
+            or not isinstance(anchor[0], int)
             or not isinstance(anchor[1], str)
         ):
             return False
@@ -215,19 +261,13 @@ class Chain:
             try:
                 _check_difficulty(block.difficulty)
                 if not block.hash.startswith("0" * block.difficulty):
-                    errors.append(
-                        f"khối {position}: không đủ độ khó PoW ({block.difficulty})"
-                    )
+                    errors.append(f"khối {position}: không đủ độ khó PoW ({block.difficulty})")
             except (TypeError, ValueError):
                 errors.append(f"khối {position}: difficulty không hợp lệ")
 
             if block.index != position:
-                errors.append(
-                    f"khối {position}: chỉ số sai (index={block.index})"
-                )
-            expected_prev = (
-                GENESIS_PREV if position == 0 else self.blocks[position - 1].hash
-            )
+                errors.append(f"khối {position}: chỉ số sai (index={block.index})")
+            expected_prev = GENESIS_PREV if position == 0 else self.blocks[position - 1].hash
             if block.prev_hash != expected_prev:
                 errors.append(f"khối {position}: prev_hash không khớp")
         return errors
@@ -258,31 +298,20 @@ def main() -> None:
             chain.add([f"A gửi B {number + 1}"])
         elapsed = time.perf_counter() - started
         nonces = [block.nonce for block in chain.blocks[1:]]
-        print(
-            f"[{alg}] 3 khối độ khó 4 trong {elapsed:.2f}s; "
-            f"nonce = {nonces}; lỗi = {chain.validate()}"
-        )
+        print(f"[{alg}] 3 khối độ khó 4 trong {elapsed:.2f}s; nonce = {nonces}; lỗi = {chain.validate()}")
 
     chain = Chain(difficulty=3)
     chain.add(["A gửi B 1"], 1700000001.0)
     chain.add(["B gửi C 2"], 1700000002.0)
-    chain.blocks[1] = dataclasses.replace(
-        chain.blocks[1], data=("A gửi B 999",)
-    )
+    chain.blocks[1] = dataclasses.replace(chain.blocks[1], data=("A gửi B 999",))
     print(f"Sau khi sửa khối 1: {chain.validate()}")
 
     message = b"phenikaa-blockchain-"
     for alg in ("sha256", "sha3_256"):
-        samples = [
-            avalanche(message, bit, alg)
-            for bit in range(len(message) * 8)
-        ]
+        samples = [avalanche(message, bit, alg) for bit in range(len(message) * 8)]
         mean = sum(samples) / len(samples)
         variance = sum((x - mean) ** 2 for x in samples) / len(samples)
-        print(
-            f"Tuyết lở {alg}: trung bình {mean:.1f}/256 bit; "
-            f"độ lệch chuẩn {math.sqrt(variance):.1f}"
-        )
+        print(f"Tuyết lở {alg}: trung bình {mean:.1f}/256 bit; độ lệch chuẩn {math.sqrt(variance):.1f}")
 
 
 if __name__ == "__main__":

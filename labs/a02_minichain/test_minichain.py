@@ -120,8 +120,12 @@ def test_anchor_detects_truncation_and_remined_history():
         data = ("A gửi B 1000",) if block.index == 2 else block.data
         forged_blocks.append(
             mine(
-                block.index, data, forged_blocks[-1].hash,
-                block.difficulty, block.timestamp, block.alg,
+                block.index,
+                data,
+                forged_blocks[-1].hash,
+                block.difficulty,
+                block.timestamp,
+                block.alg,
             )
         )
     forged = Chain(difficulty=2, blocks=forged_blocks)
@@ -151,8 +155,12 @@ def test_security_remining_changes_trusted_tip(count, victim, replacement):
     for old_block in chain.blocks[position:]:
         data = (replacement,) if old_block.index == position else old_block.data
         new_block = mine(
-            old_block.index, data, previous_hash,
-            old_block.difficulty, old_block.timestamp, old_block.alg,
+            old_block.index,
+            data,
+            previous_hash,
+            old_block.difficulty,
+            old_block.timestamp,
+            old_block.alg,
         )
         forged_blocks.append(new_block)
         previous_hash = new_block.hash
